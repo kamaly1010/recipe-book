@@ -735,28 +735,27 @@
                 <!-- DEMO CHECKOUT: replace the form handler with your payment provider integration before publishing -->
                 <aside class="checkout" id="checkout">
                     <h2>Get instant access</h2>
-                    <p>Access details will be sent to your email.</p>
                     <form id="orderForm"><label for="email">Email address</label><input id="email" name="email"
                             type="email" autocomplete="email" placeholder="you@example.com" required><label
                             for="phone">Phone number</label><input id="phone" name="phone" type="tel" autocomplete="tel"
-                            placeholder="+91 98765 43210" required minlength="7">
+                            placeholder="xxxxxxxxxx" required minlength="7">
                         <div class="offer">
                             <div class="offer-grid"><img
                                     src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=300&auto=format&fit=crop&q=80"
                                     alt="Colorful healthy meal bowl" loading="lazy">
                                 <div>
-                                    <h3>Add a 30-Day Meal Plan for Just $9!</h3>
-                                    <p>Easy meal ideas and recipes to support your fitness journey.</p><span
-                                        class="price">$9.00</span><span class="old-price">$19.00</span>
+                                    <h3>Add a home remedies e-book Just Rs. 99/- !</h3>
+                                    <p>Easy home remedies to support your fitness and health.</p><span
+                                        class="price">Rs. 99/-</span><span class="old-price">Rs.199</span>
                                 </div>
                             </div><label class="checkrow" for="addon"><input id="addon" type="checkbox">Add to my
                                 order</label>
                         </div>
-                        <div class="total-row"><span>Subtotal</span><strong id="subtotal">$29.00</strong></div>
-                        <div class="total-row final"><span>Total</span><strong id="total">$29.00</strong></div><button
+                        <div class="total-row"><span>Subtotal</span><strong id="subtotal">Rs 199</strong></div>
+                        <div class="total-row final"><span>Total</span><strong id="total">Rs 199</strong></div><button
                             class="btn" type="submit">Get this eBook →</button>
                         <div id="formStatus" class="status" role="status" aria-live="polite"></div>
-                        <p class="secure">Demo checkout only — no payment will be collected.</p>
+
                     </form>
                 </aside>
             </div>
@@ -860,7 +859,7 @@
     </footer>
     <script>
         // ==================== EDIT YOUR PRICES HERE ====================
-        const BASE_PRICE = 29, ADDON_PRICE = 9, CURRENCY = 'USD';
+        const BASE_PRICE = 199, ADDON_PRICE = 99, CURRENCY = 'INR';
         const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: CURRENCY }).format(n);
         const addon = document.getElementById('addon');
         function updateTotal() { const amount = BASE_PRICE + (addon.checked ? ADDON_PRICE : 0); document.getElementById('subtotal').textContent = money(amount); document.getElementById('total').textContent = money(amount) }
