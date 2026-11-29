@@ -56,7 +56,7 @@ export default {
           );
         }
 
-        // Prices are calculated on the server.
+        // Prices are calculated on the server.aaa
         // Never trust prices sent by the browser.
         const amount = addon ? 29800 : 19900;
 
