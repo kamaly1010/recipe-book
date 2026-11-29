@@ -12,7 +12,7 @@
   "r2_buckets": [
     {
       "binding": "EBOOK_BUCKET",
-      "bucket_name": "fit-after-30-ebooks"
+      "bucket_name": "recipe-book"
     }
   ]
 }
