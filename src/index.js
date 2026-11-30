@@ -16,6 +16,10 @@ export default {
         return await verifyPayment(request, env);
       }
 
+      if (request.method === "POST" && url.pathname === "/api/recover-download") {
+  return await recoverDownload(request, env);
+}
+
       if (request.method === "POST" && url.pathname === "/api/razorpay-webhook") {
   return await handleRazorpayWebhook(request, env);
 }
@@ -242,6 +246,105 @@ async function verifyPayment(request, env) {
     downloads
   });
 }
+
+
+async function recoverDownload(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+
+  const orderId = String(body.order_id || "").trim();
+  const paymentId = String(body.payment_id || "").trim();
+  const email = String(body.email || "").trim().toLowerCase();
+
+  if (!orderId || !paymentId || !email) {
+    return json({
+      error: "Please provide your Order ID, Payment ID and checkout email."
+    }, 400);
+  }
+
+  if (!env.DB || !env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
+    return json({ error: "Recovery service is not configured." }, 500);
+  }
+
+  // Match the order and checkout email in our own database.
+  const purchase = await env.DB.prepare(
+    "SELECT * FROM purchases WHERE order_id = ? AND customer_email = ?"
+  ).bind(orderId, email).first();
+
+  // Use a generic response so the endpoint does not reveal which detail failed.
+  if (!purchase) {
+    return json({
+      error: "We could not verify these payment details. Please check them and try again."
+    }, 400);
+  }
+
+  // Independently verify the payment with Razorpay.
+  const auth = basicAuth(env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET);
+
+  const paymentResponse = await fetch(
+    `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`,
+    { headers: { Authorization: auth } }
+  );
+
+  const payment = await paymentResponse.json();
+
+  if (
+    !paymentResponse.ok ||
+    payment.id !== paymentId ||
+    payment.order_id !== orderId ||
+    payment.status !== "captured" ||
+    Number(payment.amount) !== Number(purchase.amount) ||
+    payment.currency !== "INR"
+  ) {
+    return json({
+      error: "We could not verify these payment details. Please check them and try again."
+    }, 400);
+  }
+
+  // If the webhook already recorded a payment ID, it must match.
+  if (purchase.payment_id && purchase.payment_id !== paymentId) {
+    return json({
+      error: "We could not verify these payment details. Please check them and try again."
+    }, 400);
+  }
+
+  // Create a fresh 24-hour download token.
+  const token = randomHex(32);
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = Math.floor(Date.now() / 1000) + (24 * 60 * 60);
+
+  await env.DB.prepare(`
+    UPDATE purchases
+    SET payment_id = ?,
+        payment_status = 'paid',
+        download_token_hash = ?,
+        download_expires_at = ?
+    WHERE order_id = ?
+  `).bind(paymentId, tokenHash, expiresAt, orderId).run();
+
+  const origin = new URL(request.url).origin;
+
+  const downloads = [
+    {
+      name: "Download Recipe Book",
+      url: `${origin}/api/download?token=${token}&file=recipe_book.pdf`
+    }
+  ];
+
+  if (Number(purchase.addon) === 1) {
+    downloads.push({
+      name: "Download Home Remedies",
+      url: `${origin}/api/download?token=${token}&file=home_remedies.pdf`
+    });
+  }
+
+  return json({
+    verified: true,
+    message: "Payment verified. Your new download links are ready for 24 hours.",
+    downloads
+  });
+}
+
 
 async function downloadFile(url, env) {
   const token = String(url.searchParams.get("token") || "");
