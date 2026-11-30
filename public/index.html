@@ -264,7 +264,8 @@
         }
 
         .checkout input[type=email],
-        .checkout input[type=tel] {
+        .checkout input[type=tel],
+.checkout input[type=text] {
             display: block;
             width: 100%;
             padding: 13px 14px;
@@ -844,6 +845,58 @@
             </div>
         </section>
     </main>
+
+    
+<section class="section alt" id="recover-download">
+    <div class="container">
+        <div class="checkout" style="max-width: 620px; margin: auto;">
+            <h2>Recover My Downloads</h2>
+            <p>
+                Already purchased but closed the payment success page?
+                Enter your payment details below to get fresh download links.
+            </p>
+
+            <form id="recoveryForm">
+                <label for="recoveryOrderId">Razorpay Order ID</label>
+                <input
+                    id="recoveryOrderId"
+                    type="text"
+                    placeholder="Enter your Order ID"
+                    required
+                >
+
+                <label for="recoveryPaymentId">Razorpay Payment ID</label>
+                <input
+                    id="recoveryPaymentId"
+                    type="text"
+                    placeholder="Enter your Payment ID"
+                    required
+                >
+
+                <label for="recoveryEmail">Checkout Email Address</label>
+                <input
+                    id="recoveryEmail"
+                    type="email"
+                    placeholder="Enter the email used during payment"
+                    required
+                >
+
+                <button class="btn" type="submit" id="recoveryButton">
+                    Recover My Downloads
+                </button>
+
+                <div
+                    id="recoveryStatus"
+                    class="status"
+                    role="status"
+                    aria-live="polite"
+                ></div>
+            </form>
+        </div>
+    </div>
+</section>
+
+    
     <footer class="footer">
         <div class="container">
             <div class="footer-inner"><span>© <span id="year"></span> Kamal Yadav. All rights reserved.</span>
@@ -1037,6 +1090,94 @@
                 payButton.textContent = 'Get this eBook →';
             }
         });
+
+        
+// ==================== DOWNLOAD RECOVERY ====================
+
+const recoveryForm = document.getElementById('recoveryForm');
+const recoveryButton = document.getElementById('recoveryButton');
+const recoveryStatus = document.getElementById('recoveryStatus');
+
+recoveryForm.addEventListener('submit', async function (event) {
+    event.preventDefault();
+
+    if (!recoveryForm.reportValidity()) return;
+
+    const orderId = document.getElementById('recoveryOrderId').value.trim();
+    const paymentId = document.getElementById('recoveryPaymentId').value.trim();
+    const email = document.getElementById('recoveryEmail').value.trim();
+
+    recoveryButton.disabled = true;
+    recoveryButton.textContent = 'Verifying payment...';
+
+    recoveryStatus.textContent = 'Checking your payment details...';
+    recoveryStatus.classList.add('show');
+
+    try {
+        const response = await fetch('/api/recover-download', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                order_id: orderId,
+                payment_id: paymentId,
+                email: email
+            })
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || data.verified !== true) {
+            throw new Error(data.error || 'Could not verify your payment.');
+        }
+
+        recoveryStatus.textContent = data.message ||
+            'Payment verified. Your download links are ready.';
+
+        if (!Array.isArray(data.downloads) || data.downloads.length === 0) {
+            throw new Error('No download links were returned.');
+        }
+
+        const downloadList = document.createElement('div');
+        downloadList.style.display = 'grid';
+        downloadList.style.gap = '10px';
+        downloadList.style.marginTop = '15px';
+
+        data.downloads.forEach(function (item) {
+            if (!item || typeof item.url !== 'string' ||
+                typeof item.name !== 'string') return;
+
+            const downloadUrl = new URL(item.url, window.location.origin);
+
+            if (downloadUrl.origin !== window.location.origin ||
+                downloadUrl.pathname !== '/api/download') return;
+
+            const link = document.createElement('a');
+            link.href = downloadUrl.href;
+            link.textContent = item.name;
+            link.className = 'btn';
+            link.style.textAlign = 'center';
+            link.style.textDecoration = 'none';
+
+            downloadList.appendChild(link);
+        });
+
+        if (downloadList.childElementCount === 0) {
+            throw new Error('No valid download links were returned.');
+        }
+
+        recoveryStatus.appendChild(downloadList);
+
+    } catch (error) {
+        recoveryStatus.textContent =
+            error.message || 'Something went wrong. Please try again.';
+    } finally {
+        recoveryButton.disabled = false;
+        recoveryButton.textContent = 'Recover My Downloads';
+    }
+});
+
     </script>
 </body>
 
