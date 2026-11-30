@@ -1,252 +1,370 @@
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Health check
-    if (url.pathname === "/api/health") {
-      return Response.json({
-        status: "success",
-        message: "RECIPE-BOOK backend is running"
-      });
+    try {
+      if (request.method === "GET" && url.pathname === "/api/health") {
+        return json({ ok: true, message: "Recipe Book API is running." });
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/create-order") {
+        return await createOrder(request, env);
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/verify-payment") {
+        return await verifyPayment(request, env);
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/download") {
+        return await downloadFile(url, env);
+      }
+
+      if (env.ASSETS) {
+        return env.ASSETS.fetch(request);
+      }
+
+      return json({ error: "Not found." }, 404);
+    } catch (error) {
+      console.error("Worker error:", error);
+      return json({ error: "Something went wrong. Please try again." }, 500);
     }
-
-    // Create Razorpay Order
-    if (url.pathname === "/api/create-order") {
-      if (request.method !== "POST") {
-        return Response.json(
-          { error: "Method not allowed" },
-          { status: 405 }
-        );
-      }
-
-      try {
-        const { email, phone, addon } = await request.json();
-
-        if (
-          typeof email !== "string" ||
-          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-        ) {
-          return Response.json(
-            { error: "Invalid email address" },
-            { status: 400 }
-          );
-        }
-
-        if (
-          typeof phone !== "string" ||
-          !/^[0-9]{10,15}$/.test(phone.replace(/\D/g, ""))
-        ) {
-          return Response.json(
-            { error: "Invalid phone number" },
-            { status: 400 }
-          );
-        }
-
-        const includeAddon = addon === true;
-        const amount = includeAddon ? 29800 : 19900;
-
-        const orderData = {
-          amount,
-          currency: "INR",
-          receipt: "recipe_" + Date.now(),
-          notes: {
-            email,
-            phone,
-            addon: includeAddon ? "true" : "false"
-          }
-        };
-
-        const credentials = btoa(
-          `${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`
-        );
-
-        const response = await fetch(
-          "https://api.razorpay.com/v1/orders",
-          {
-            method: "POST",
-            headers: {
-              "Authorization": `Basic ${credentials}`,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify(orderData)
-          }
-        );
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          return Response.json(
-            {
-              error: result.error?.description || "Unable to create order"
-            },
-            { status: response.status }
-          );
-        }
-
-        return Response.json({
-          order_id: result.id,
-          amount: result.amount,
-          currency: result.currency,
-          key_id: env.RAZORPAY_KEY_ID
-        });
-
-      } catch (error) {
-        return Response.json(
-          { error: error.message || "Order creation failed" },
-          { status: 500 }
-        );
-      }
-    }
-
-    // Verify Razorpay Payment
-    if (url.pathname === "/api/verify-payment") {
-      if (request.method !== "POST") {
-        return Response.json(
-          { error: "Method not allowed" },
-          { status: 405 }
-        );
-      }
-
-      try {
-        const {
-          razorpay_order_id,
-          razorpay_payment_id,
-          razorpay_signature
-        } = await request.json();
-
-        if (
-          typeof razorpay_order_id !== "string" ||
-          typeof razorpay_payment_id !== "string" ||
-          typeof razorpay_signature !== "string"
-        ) {
-          return Response.json(
-            { error: "Missing payment details" },
-            { status: 400 }
-          );
-        }
-
-        // Fetch order from Razorpay
-        const credentials = btoa(
-          `${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`
-        );
-
-        const authHeaders = {
-          "Authorization": `Basic ${credentials}`
-        };
-
-        const orderResponse = await fetch(
-          `https://api.razorpay.com/v1/orders/${encodeURIComponent(razorpay_order_id)}`,
-          { headers: authHeaders }
-        );
-
-        const order = await orderResponse.json();
-
-        if (!orderResponse.ok) {
-          return Response.json(
-            { error: "Unable to retrieve order" },
-            { status: 400 }
-          );
-        }
-
-        // Calculate expected amount from server-side order notes
-        const addon = order.notes?.addon === "true";
-        const expectedAmount = addon ? 29800 : 19900;
-
-        if (
-          order.amount !== expectedAmount ||
-          order.currency !== "INR"
-        ) {
-          return Response.json(
-            { error: "Order amount validation failed" },
-            { status: 400 }
-          );
-        }
-
-        // Verify signature using HMAC SHA256
-        const encoder = new TextEncoder();
-
-        const key = await crypto.subtle.importKey(
-          "raw",
-          encoder.encode(env.RAZORPAY_KEY_SECRET),
-          { name: "HMAC", hash: "SHA-256" },
-          false,
-          ["sign"]
-        );
-
-        const signatureData = encoder.encode(
-          `${razorpay_order_id}|${razorpay_payment_id}`
-        );
-
-        const signatureBuffer = await crypto.subtle.sign(
-          "HMAC",
-          key,
-          signatureData
-        );
-
-        const expectedSignature = Array.from(
-          new Uint8Array(signatureBuffer)
-        )
-          .map(byte => byte.toString(16).padStart(2, "0"))
-          .join("");
-
-        if (expectedSignature !== razorpay_signature) {
-          return Response.json(
-            { error: "Invalid payment signature" },
-            { status: 400 }
-          );
-        }
-
-        // Fetch payment details from Razorpay
-        const paymentResponse = await fetch(
-          `https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpay_payment_id)}`,
-          { headers: authHeaders }
-        );
-
-        const payment = await paymentResponse.json();
-
-        if (!paymentResponse.ok) {
-          return Response.json(
-            { error: "Unable to retrieve payment" },
-            { status: 400 }
-          );
-        }
-
-        // Confirm payment belongs to this order
-        if (
-          payment.order_id !== razorpay_order_id ||
-          payment.amount !== expectedAmount ||
-          payment.currency !== "INR"
-        ) {
-          return Response.json(
-            { error: "Payment details do not match the order" },
-            { status: 400 }
-          );
-        }
-
-        // Only confirm captured payments
-        if (payment.status !== "captured") {
-          return Response.json(
-            { error: "Payment has not been captured yet" },
-            { status: 400 }
-          );
-        }
-
-        return Response.json({
-          verified: true,
-          message: "Payment verified successfully"
-        });
-
-      } catch (error) {
-        return Response.json(
-          { error: error.message || "Payment verification failed" },
-          { status: 500 }
-        );
-      }
-    }
-
-    // Serve website files
-    return env.ASSETS.fetch(request);
   }
 };
 
-// refresh
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    }
+  });
+}
+
+async function readJson(request) {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
+function basicAuth(keyId, keySecret) {
+  return "Basic " + btoa(`${keyId}:${keySecret}`);
+}
+
+async function createOrder(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+
+  const email = String(body.email || "").trim().toLowerCase();
+  const phone = String(body.phone || "").trim();
+  const addon = body.addon === true || body.addon === 1 || body.addon === "1";
+  const amount = addon ? 29800 : 19900;
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return json({ error: "Please enter a valid email address." }, 400);
+  }
+
+  if (!/^[0-9+\-\s()]{7,20}$/.test(phone)) {
+    return json({ error: "Please enter a valid phone number." }, 400);
+  }
+
+  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
+    return json({ error: "Payment configuration is missing." }, 500);
+  }
+
+  if (!env.DB) {
+    return json({ error: "Database binding DB is missing." }, 500);
+  }
+
+  const receipt = `recipe_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
+
+  const razorpayResponse = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: {
+      "Authorization": basicAuth(env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET),
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      amount,
+      currency: "INR",
+      receipt,
+      notes: {
+        customer_email: email,
+        addon: addon ? "1" : "0"
+      }
+    })
+  });
+
+  const razorpayOrder = await razorpayResponse.json();
+
+  if (!razorpayResponse.ok || !razorpayOrder.id) {
+    console.error("Razorpay create-order error:", razorpayOrder);
+    return json({ error: "Unable to create payment order. Please try again." }, 502);
+  }
+
+  await env.DB.prepare(`
+    INSERT INTO purchases
+      (order_id, customer_email, customer_phone, addon, amount, currency, payment_status)
+    VALUES (?, ?, ?, ?, ?, 'INR', 'pending')
+  `).bind(
+    razorpayOrder.id,
+    email,
+    phone,
+    addon ? 1 : 0,
+    amount
+  ).run();
+
+  return json({
+    order_id: razorpayOrder.id,
+    amount,
+    currency: "INR",
+    key_id: env.RAZORPAY_KEY_ID
+  });
+}
+
+async function verifyPayment(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+
+  const orderId = String(body.razorpay_order_id || body.order_id || "").trim();
+  const paymentId = String(body.razorpay_payment_id || body.payment_id || "").trim();
+  const signature = String(body.razorpay_signature || body.signature || "").trim();
+
+  if (!orderId || !paymentId || !signature) {
+    return json({ error: "Payment details are incomplete." }, 400);
+  }
+
+  if (!env.DB || !env.RAZORPAY_KEY_SECRET || !env.RAZORPAY_KEY_ID) {
+    return json({ error: "Payment or database configuration is missing." }, 500);
+  }
+
+  const purchase = await env.DB.prepare(
+    "SELECT * FROM purchases WHERE order_id = ?"
+  ).bind(orderId).first();
+
+  if (!purchase) {
+    return json({
+      error: "This order was not found. Please contact support."
+    }, 404);
+  }
+
+  const expectedSignature = await hmacSha256Hex(
+    env.RAZORPAY_KEY_SECRET,
+    `${orderId}|${paymentId}`
+  );
+
+  if (!constantTimeEqual(expectedSignature, signature.toLowerCase())) {
+    return json({ error: "Payment signature verification failed." }, 400);
+  }
+
+  const auth = basicAuth(env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET);
+
+  const orderResponse = await fetch(
+    `https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}`,
+    { headers: { Authorization: auth } }
+  );
+
+  const razorpayOrder = await orderResponse.json();
+
+  if (!orderResponse.ok || !razorpayOrder.id) {
+    return json({
+      error: "Unable to verify the payment order with Razorpay."
+    }, 502);
+  }
+
+  const paymentResponse = await fetch(
+    `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`,
+    { headers: { Authorization: auth } }
+  );
+
+  const razorpayPayment = await paymentResponse.json();
+
+  if (!paymentResponse.ok || !razorpayPayment.id) {
+    return json({
+      error: "Unable to verify the payment with Razorpay."
+    }, 502);
+  }
+
+  const expectedAmount = Number(purchase.amount);
+
+  const isCaptured = razorpayPayment.status === "captured";
+  const matchesOrder = razorpayPayment.order_id === orderId;
+  const matchesAmount =
+    Number(razorpayPayment.amount) === expectedAmount &&
+    Number(razorpayOrder.amount) === expectedAmount;
+  const matchesCurrency =
+    razorpayPayment.currency === "INR" &&
+    razorpayOrder.currency === "INR";
+
+  if (!isCaptured || !matchesOrder || !matchesAmount || !matchesCurrency) {
+    return json({
+      error: "Payment is not captured or the payment details do not match this order."
+    }, 400);
+  }
+
+  const token = randomHex(32);
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = Math.floor(Date.now() / 1000) + (24 * 60 * 60);
+
+  await env.DB.prepare(`
+    UPDATE purchases
+    SET payment_id = ?,
+        payment_status = 'paid',
+        download_token_hash = ?,
+        download_expires_at = ?
+    WHERE order_id = ?
+  `).bind(paymentId, tokenHash, expiresAt, orderId).run();
+
+  const downloads = [
+    {
+      name: "Download Recipe Book",
+      url: `/api/download?token=${token}&file=recipe_book.pdf`
+    }
+  ];
+
+  if (Number(purchase.addon) === 1) {
+    downloads.push({
+      name: "Download Home Remedies",
+      url: `/api/download?token=${token}&file=home_remedies.pdf`
+    });
+  }
+
+  return json({
+    verified: true,
+    message: "Payment verified successfully. Your download links are ready.",
+    downloads
+  });
+}
+
+async function downloadFile(url, env) {
+  const token = String(url.searchParams.get("token") || "");
+  const file = String(url.searchParams.get("file") || "");
+
+  if (!/^[a-f0-9]{64}$/i.test(token)) {
+    return new Response("Invalid or missing download token.", { status: 400 });
+  }
+
+  const allowedFiles = ["recipe_book.pdf", "home_remedies.pdf"];
+
+  if (!allowedFiles.includes(file)) {
+    return new Response("File not found.", { status: 404 });
+  }
+
+  if (!env.DB) {
+    return new Response("Database is not configured.", { status: 500 });
+  }
+
+  const tokenHash = await sha256Hex(token);
+
+  const purchase = await env.DB.prepare(`
+    SELECT addon, payment_status, download_expires_at
+    FROM purchases
+    WHERE download_token_hash = ?
+  `).bind(tokenHash).first();
+
+  if (!purchase || purchase.payment_status !== "paid") {
+    return new Response("This download link is invalid.", { status: 403 });
+  }
+
+  if (
+    !purchase.download_expires_at ||
+    Number(purchase.download_expires_at) < Math.floor(Date.now() / 1000)
+  ) {
+    return new Response(
+      "This download link has expired. Please contact support.",
+      { status: 410 }
+    );
+  }
+
+  if (file === "home_remedies.pdf" && Number(purchase.addon) !== 1) {
+    return new Response(
+      "This purchase does not include the Home Remedies book.",
+      { status: 403 }
+    );
+  }
+
+  const bucket = env["recipe-book"];
+
+  if (!bucket) {
+    return new Response(
+      "R2 bucket binding recipe-book is missing.",
+      { status: 500 }
+    );
+  }
+
+  const object = await bucket.get(file);
+
+  if (!object) {
+    return new Response(
+      "The requested PDF was not found in storage.",
+      { status: 404 }
+    );
+  }
+
+  const headers = new Headers();
+
+  object.writeHttpMetadata(headers);
+  headers.set("Content-Type", "application/pdf");
+  headers.set("Content-Disposition", `attachment; filename="${file}"`);
+  headers.set("Cache-Control", "private, no-store");
+  headers.set("X-Content-Type-Options", "nosniff");
+
+  return new Response(object.body, { headers });
+}
+
+async function hmacSha256Hex(secret, message) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(message)
+  );
+
+  return bytesToHex(new Uint8Array(signature));
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value)
+  );
+
+  return bytesToHex(new Uint8Array(digest));
+}
+
+function bytesToHex(bytes) {
+  return Array.from(
+    bytes,
+    byte => byte.toString(16).padStart(2, "0")
+  ).join("");
+}
+
+function randomHex(byteLength) {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
+}
+
+function constantTimeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) {
+    return false;
+  }
+
+  let difference = 0;
+
+  for (let i = 0; i < a.length; i++) {
+    difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+
+  return difference === 0;
+}
