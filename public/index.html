@@ -265,7 +265,7 @@
 
         .checkout input[type=email],
         .checkout input[type=tel],
-.checkout input[type=text] {
+        .checkout input[type=text] {
             display: block;
             width: 100%;
             padding: 13px 14px;
@@ -358,6 +358,7 @@
             align-items: center;
             gap: 10px;
             width: 100%;
+            margin-top: 20px;
             background: linear-gradient(100deg, var(--purple), var(--purple2));
             color: #fff;
             text-decoration: none;
@@ -745,15 +746,15 @@
                                     src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=300&auto=format&fit=crop&q=80"
                                     alt="Colorful healthy meal bowl" loading="lazy">
                                 <div>
-                                    <h3>Add a Home Remedies eBook for just ₹99!</h3>
+                                    <h3>Add a Home Remedies eBook for just ₹60!</h3>
                                     <p>Easy home remedies to support your fitness and health.</p>
-                                    <span class="price">₹99</span><span class="old-price">₹199</span>
+                                    <span class="price">₹60</span><span class="old-price">₹149</span>
                                 </div>
                             </div><label class="checkrow" for="addon"><input id="addon" type="checkbox">Add to my
                                 order</label>
                         </div>
-                        <div class="total-row"><span>Subtotal</span><strong id="subtotal">₹199</strong></div>
-                        <div class="total-row final"><span>Total</span><strong id="total">₹199</strong></div>
+                        <div class="total-row"><span>Subtotal</span><strong id="subtotal">₹189</strong></div>
+                        <div class="total-row final"><span>Total</span><strong id="total">₹189</strong></div>
                         <button class="btn" type="submit" id="payButton">Get this eBook →</button>
                         <div id="formStatus" class="status" role="status" aria-live="polite"></div>
 
@@ -833,9 +834,9 @@
                 <div>
                     <h2>What You'll Get</h2>
                     <div class="resource-table">
-                        <div><span>Number of resources</span><strong>1</strong></div>
-                        <div><span>Resource content</span><strong>PDF file</strong></div>
-                        <div><span>Total file size</span><strong>84.50 MB</strong></div>
+                        <div><span>Number of resources</span><strong>1 or 2</strong></div>
+                        <div><span>Resource content</span><strong>PDF file(s)</strong></div>
+                        <div><span>Total file size</span><strong>84.50 MB or 97.6 MB</strong></div>
                     </div>
                 </div>
                 <div class="contact">
@@ -846,69 +847,46 @@
         </section>
     </main>
 
-    
-<section class="section alt" id="recover-download">
-    <div class="container">
-        <div class="checkout" style="max-width: 620px; margin: auto;">
-            <h2>Recover My Downloads</h2>
-            <p>
-                Already purchased but closed the payment success page?
-                Enter your payment details below to get fresh download links.
-            </p>
 
-            <form id="recoveryForm">
-                <label for="recoveryOrderId">Razorpay Order ID</label>
-                <input
-                    id="recoveryOrderId"
-                    type="text"
-                    placeholder="Enter your Order ID"
-                    required
-                >
+    <section class="section alt" id="recover-download">
+        <div class="container">
+            <div class="checkout" style="max-width: 620px; margin: auto;">
+                <h2>Recover My Downloads</h2>
+                <p>
+                    Already purchased but closed the payment success page?
+                    Enter your payment details below to get fresh download links.
+                </p>
 
-                <label for="recoveryPaymentId">Razorpay Payment ID</label>
-                <input
-                    id="recoveryPaymentId"
-                    type="text"
-                    placeholder="Enter your Payment ID"
-                    required
-                >
+                <form id="recoveryForm">
+                    <label for="recoveryOrderId">Razorpay Order ID</label>
+                    <input id="recoveryOrderId" type="text" placeholder="Enter your Order ID" required>
 
-                <label for="recoveryEmail">Checkout Email Address</label>
-                <input
-                    id="recoveryEmail"
-                    type="email"
-                    placeholder="Enter the email used during payment"
-                    required
-                >
+                    <label for="recoveryPaymentId">Razorpay Payment ID</label>
+                    <input id="recoveryPaymentId" type="text" placeholder="Enter your Payment ID" required>
 
-                <button class="btn" type="submit" id="recoveryButton">
-                    Recover My Downloads
-                </button>
+                    <label for="recoveryEmail">Checkout Email Address</label>
+                    <input id="recoveryEmail" type="email" placeholder="Enter the email used during payment" required>
 
-                <div
-                    id="recoveryStatus"
-                    class="status"
-                    role="status"
-                    aria-live="polite"
-                ></div>
-            </form>
+                    <button class="btn" type="submit" id="recoveryButton">
+                        Recover My Downloads
+                    </button>
+
+                    <div id="recoveryStatus" class="status" role="status" aria-live="polite"></div>
+                </form>
+            </div>
         </div>
-    </div>
-</section>
+    </section>
 
-    
+
     <footer class="footer">
         <div class="container">
             <div class="footer-inner"><span>© <span id="year"></span> Kamal Yadav. All rights reserved.</span>
                 <details>
                     <summary>Terms and conditions</summary>
-                    <p>This page is a demonstration template. Replace this placeholder with your own refund policy,
-                        product terms, privacy notice, and delivery details.</p>
+                    <p>Make sure you have all the proofs of your payment (i.e. Pyament ID, Order ID and payment screenshot).</p>
                 </details>
             </div>
-            <div class="disclaimer"><strong>Disclaimer:</strong> Product information is provided for general
-                educational purposes. Please review the product details, terms, privacy notice, refund policy,
-                and delivery information before completing a purchase.</div>
+            <div class="disclaimer"><strong>Disclaimer:</strong> Please save your Order ID and Payment ID for recovering download. Also take screenshot of your payment for future reference.</div>
         </div>
     </footer>
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -917,8 +895,8 @@
         // Recipe Book: ₹199
         // Home Remedies eBook add-on: ₹99
         // Both together: ₹298
-        const BASE_PRICE = 199;
-        const ADDON_PRICE = 99;
+        const BASE_PRICE = 189;
+        const ADDON_PRICE = 60;
         const CURRENCY = 'INR';
 
         const addonCheckbox = document.getElementById('addon');
@@ -1091,92 +1069,92 @@
             }
         });
 
-        
-// ==================== DOWNLOAD RECOVERY ====================
 
-const recoveryForm = document.getElementById('recoveryForm');
-const recoveryButton = document.getElementById('recoveryButton');
-const recoveryStatus = document.getElementById('recoveryStatus');
+        // ==================== DOWNLOAD RECOVERY ====================
 
-recoveryForm.addEventListener('submit', async function (event) {
-    event.preventDefault();
+        const recoveryForm = document.getElementById('recoveryForm');
+        const recoveryButton = document.getElementById('recoveryButton');
+        const recoveryStatus = document.getElementById('recoveryStatus');
 
-    if (!recoveryForm.reportValidity()) return;
+        recoveryForm.addEventListener('submit', async function (event) {
+            event.preventDefault();
 
-    const orderId = document.getElementById('recoveryOrderId').value.trim();
-    const paymentId = document.getElementById('recoveryPaymentId').value.trim();
-    const email = document.getElementById('recoveryEmail').value.trim();
+            if (!recoveryForm.reportValidity()) return;
 
-    recoveryButton.disabled = true;
-    recoveryButton.textContent = 'Verifying payment...';
+            const orderId = document.getElementById('recoveryOrderId').value.trim();
+            const paymentId = document.getElementById('recoveryPaymentId').value.trim();
+            const email = document.getElementById('recoveryEmail').value.trim();
 
-    recoveryStatus.textContent = 'Checking your payment details...';
-    recoveryStatus.classList.add('show');
+            recoveryButton.disabled = true;
+            recoveryButton.textContent = 'Verifying payment...';
 
-    try {
-        const response = await fetch('/api/recover-download', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                order_id: orderId,
-                payment_id: paymentId,
-                email: email
-            })
+            recoveryStatus.textContent = 'Checking your payment details...';
+            recoveryStatus.classList.add('show');
+
+            try {
+                const response = await fetch('/api/recover-download', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        order_id: orderId,
+                        payment_id: paymentId,
+                        email: email
+                    })
+                });
+
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok || data.verified !== true) {
+                    throw new Error(data.error || 'Could not verify your payment.');
+                }
+
+                recoveryStatus.textContent = data.message ||
+                    'Payment verified. Your download links are ready.';
+
+                if (!Array.isArray(data.downloads) || data.downloads.length === 0) {
+                    throw new Error('No download links were returned.');
+                }
+
+                const downloadList = document.createElement('div');
+                downloadList.style.display = 'grid';
+                downloadList.style.gap = '10px';
+                downloadList.style.marginTop = '15px';
+
+                data.downloads.forEach(function (item) {
+                    if (!item || typeof item.url !== 'string' ||
+                        typeof item.name !== 'string') return;
+
+                    const downloadUrl = new URL(item.url, window.location.origin);
+
+                    if (downloadUrl.origin !== window.location.origin ||
+                        downloadUrl.pathname !== '/api/download') return;
+
+                    const link = document.createElement('a');
+                    link.href = downloadUrl.href;
+                    link.textContent = item.name;
+                    link.className = 'btn';
+                    link.style.textAlign = 'center';
+                    link.style.textDecoration = 'none';
+
+                    downloadList.appendChild(link);
+                });
+
+                if (downloadList.childElementCount === 0) {
+                    throw new Error('No valid download links were returned.');
+                }
+
+                recoveryStatus.appendChild(downloadList);
+
+            } catch (error) {
+                recoveryStatus.textContent =
+                    error.message || 'Something went wrong. Please try again.';
+            } finally {
+                recoveryButton.disabled = false;
+                recoveryButton.textContent = 'Recover My Downloads';
+            }
         });
-
-        const data = await response.json().catch(() => ({}));
-
-        if (!response.ok || data.verified !== true) {
-            throw new Error(data.error || 'Could not verify your payment.');
-        }
-
-        recoveryStatus.textContent = data.message ||
-            'Payment verified. Your download links are ready.';
-
-        if (!Array.isArray(data.downloads) || data.downloads.length === 0) {
-            throw new Error('No download links were returned.');
-        }
-
-        const downloadList = document.createElement('div');
-        downloadList.style.display = 'grid';
-        downloadList.style.gap = '10px';
-        downloadList.style.marginTop = '15px';
-
-        data.downloads.forEach(function (item) {
-            if (!item || typeof item.url !== 'string' ||
-                typeof item.name !== 'string') return;
-
-            const downloadUrl = new URL(item.url, window.location.origin);
-
-            if (downloadUrl.origin !== window.location.origin ||
-                downloadUrl.pathname !== '/api/download') return;
-
-            const link = document.createElement('a');
-            link.href = downloadUrl.href;
-            link.textContent = item.name;
-            link.className = 'btn';
-            link.style.textAlign = 'center';
-            link.style.textDecoration = 'none';
-
-            downloadList.appendChild(link);
-        });
-
-        if (downloadList.childElementCount === 0) {
-            throw new Error('No valid download links were returned.');
-        }
-
-        recoveryStatus.appendChild(downloadList);
-
-    } catch (error) {
-        recoveryStatus.textContent =
-            error.message || 'Something went wrong. Please try again.';
-    } finally {
-        recoveryButton.disabled = false;
-        recoveryButton.textContent = 'Recover My Downloads';
-    }
-});
 
     </script>
 </body>
