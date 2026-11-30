@@ -1,25 +1,3 @@
-{
-  "name": "recipe-book",
-  "main": "./src/index.js",
-  "compatibility_date": "2026-11-29",
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
-  },
-  "r2_buckets": [
-    {
-      "binding": "recipe-book",
-      "bucket_name": "recipe-book"
-    }
-  ],
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "recipe-book-orders",
-      "database_id": "728c46e7-390c-4126-92b2-9282af7ecc7c"
-    }
-  ]
 
 {
   "name": "recipe-book",
@@ -42,17 +20,5 @@
       "database_name": "recipe-book-orders",
       "database_id": "728c46e7-390c-4126-92b2-9282af7ecc7c"
     }
-  ],
-  "ratelimits": [
-    {
-      "name": "RECOVERY_LIMITER",
-      "namespace_id": "73120261130",
-      "simple": {
-        "limit": 5,
-        "period": 60
-      }
-    }
   ]
-}
-
 }
