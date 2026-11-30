@@ -368,3 +368,5 @@ function constantTimeEqual(a, b) {
 
   return difference === 0;
 }
+
+// refresh
