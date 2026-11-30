@@ -16,9 +16,23 @@ export default {
         return await verifyPayment(request, env);
       }
 
-      if (request.method === "POST" && url.pathname === "/api/recover-download") {
+      
+if (request.method === "POST" && url.pathname === "/api/recover-download") {
+  const clientIP = request.headers.get("CF-Connecting-IP") || "unknown";
+
+  const { success } = await env.RECOVERY_LIMITER.limit({
+    key: clientIP
+  });
+
+  if (!success) {
+    return json({
+      error: "Too many recovery attempts. Please wait one minute and try again."
+    }, 429);
+  }
+
   return await recoverDownload(request, env);
 }
+
 
       if (request.method === "POST" && url.pathname === "/api/razorpay-webhook") {
   return await handleRazorpayWebhook(request, env);
