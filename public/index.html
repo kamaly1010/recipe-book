@@ -975,7 +975,37 @@
                             }
 
                             showStatus(verifyData.message ||
-                                'Payment verified successfully. Thank you for your purchase!');
+                                'Payment verified successfully. Your downloads are ready.');
+
+                            // Show only the download links returned by the verified backend.
+                            if (!Array.isArray(verifyData.downloads) || verifyData.downloads.length === 0) {
+                                throw new Error('Payment was verified, but download links were not returned. Please contact support.');
+                            }
+
+                            const downloadList = document.createElement('div');
+                            downloadList.style.marginTop = '12px';
+                            downloadList.style.display = 'grid';
+                            downloadList.style.gap = '10px';
+
+                            verifyData.downloads.forEach(function (item) {
+                                if (!item || typeof item.url !== 'string' || typeof item.name !== 'string') return;
+
+                                const link = document.createElement('a');
+                                link.href = item.url;
+                                link.textContent = 'Download ' + item.name;
+                                link.className = 'btn';
+                                link.style.display = 'block';
+                                link.style.textAlign = 'center';
+                                link.style.textDecoration = 'none';
+                                link.setAttribute('rel', 'noopener');
+                                downloadList.appendChild(link);
+                            });
+
+                            if (downloadList.childElementCount === 0) {
+                                throw new Error('No valid download links were returned. Please contact support.');
+                            }
+
+                            statusBox.appendChild(downloadList);
                         } catch (verificationError) {
                             showStatus(
                                 'We received the checkout response, but server verification is pending. ' +
