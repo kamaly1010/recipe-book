@@ -20,5 +20,15 @@
       "database_name": "recipe-book-orders",
       "database_id": "728c46e7-390c-4126-92b2-9282af7ecc7c"
     }
+  ],
+  "ratelimits": [
+    {
+      "name": "RECOVERY_LIMITER",
+      "namespace_id": "73120261130",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
   ]
 }
