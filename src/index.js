@@ -16,6 +16,10 @@ export default {
         return await verifyPayment(request, env);
       }
 
+      if (request.method === "POST" && url.pathname === "/api/razorpay-webhook") {
+  return await handleRazorpayWebhook(request, env);
+}
+
       if (request.method === "GET" && url.pathname === "/api/download") {
         return await downloadFile(url, env);
       }
@@ -314,6 +318,61 @@ async function downloadFile(url, env) {
 
   return new Response(object.body, { headers });
 }
+
+
+async function handleRazorpayWebhook(request, env) {
+  if (!env.RAZORPAY_WEBHOOK_SECRET || !env.DB) {
+    return json({ error: "Webhook configuration is missing." }, 500);
+  }
+
+  const rawBody = await request.text();
+  const receivedSignature =
+    request.headers.get("x-razorpay-signature") || "";
+
+  const expectedSignature = await hmacSha256Hex(
+    env.RAZORPAY_WEBHOOK_SECRET,
+    rawBody
+  );
+
+  if (!constantTimeEqual(
+    expectedSignature,
+    receivedSignature.toLowerCase()
+  )) {
+    return json({ error: "Invalid webhook signature." }, 400);
+  }
+
+  let eventData;
+
+  try {
+    eventData = JSON.parse(rawBody);
+  } catch {
+    return json({ error: "Invalid JSON payload." }, 400);
+  }
+
+  if (eventData.event === "payment.captured") {
+    const payment = eventData.payload?.payment?.entity;
+
+    if (payment?.order_id && payment?.id) {
+      const purchase = await env.DB.prepare(
+        "SELECT amount FROM purchases WHERE order_id = ?"
+      ).bind(payment.order_id).first();
+
+      if (purchase &&
+          Number(purchase.amount) === Number(payment.amount) &&
+          payment.currency === "INR") {
+        await env.DB.prepare(`
+          UPDATE purchases
+          SET payment_id = ?,
+              payment_status = 'paid'
+          WHERE order_id = ?
+        `).bind(payment.id, payment.order_id).run();
+      }
+    }
+  }
+
+  return json({ received: true });
+}
+
 
 async function hmacSha256Hex(secret, message) {
   const key = await crypto.subtle.importKey(
