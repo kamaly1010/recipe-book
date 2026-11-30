@@ -744,16 +744,16 @@
                                     src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=300&auto=format&fit=crop&q=80"
                                     alt="Colorful healthy meal bowl" loading="lazy">
                                 <div>
-                                    <h3>Add a home remedies e-book Just Rs. 99/- !</h3>
-                                    <p>Easy home remedies to support your fitness and health.</p><span
-                                        class="price">Rs. 99/-</span><span class="old-price">Rs.199</span>
+                                    <h3>Add a Home Remedies eBook for just ₹99!</h3>
+                                    <p>Easy home remedies to support your fitness and health.</p>
+                                    <span class="price">₹99</span><span class="old-price">₹199</span>
                                 </div>
                             </div><label class="checkrow" for="addon"><input id="addon" type="checkbox">Add to my
                                 order</label>
                         </div>
-                        <div class="total-row"><span>Subtotal</span><strong id="subtotal">Rs 199</strong></div>
-                        <div class="total-row final"><span>Total</span><strong id="total">Rs 199</strong></div><button
-                            class="btn" type="submit">Get this eBook →</button>
+                        <div class="total-row"><span>Subtotal</span><strong id="subtotal">₹199</strong></div>
+                        <div class="total-row final"><span>Total</span><strong id="total">₹199</strong></div>
+                        <button class="btn" type="submit" id="payButton">Get this eBook →</button>
                         <div id="formStatus" class="status" role="status" aria-live="polite"></div>
 
                     </form>
@@ -841,6 +841,7 @@
                     <h2>Contact Me</h2><a>Insta : kamal.yadav_10</a>
                     <a>Whatsapp : +91 9560764304</a>
                 </div>
+            </div>
         </section>
     </main>
     <footer class="footer">
@@ -852,23 +853,161 @@
                         product terms, privacy notice, and delivery details.</p>
                 </details>
             </div>
-            <div class="disclaimer"><strong>Disclaimer:</strong> This is a sample product page for template purposes.
-                The content, prices, product, and contact information are placeholders. No payment is processed by this
-                demo. Fitness information is general and is not individualized medical advice.</div>
+            <div class="disclaimer"><strong>Disclaimer:</strong> Product information is provided for general
+                educational purposes. Please review the product details, terms, privacy notice, refund policy,
+                and delivery information before completing a purchase.</div>
         </div>
     </footer>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script>
-        // ==================== EDIT YOUR PRICES HERE ====================
-        const BASE_PRICE = 199, ADDON_PRICE = 99, CURRENCY = 'INR';
-        const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: CURRENCY }).format(n);
-        const addon = document.getElementById('addon');
-        function updateTotal() { const amount = BASE_PRICE + (addon.checked ? ADDON_PRICE : 0); document.getElementById('subtotal').textContent = money(amount); document.getElementById('total').textContent = money(amount) }
-        addon.addEventListener('change', updateTotal); updateTotal();
+        // ==================== PRODUCT PRICES (IN INR) ====================
+        // Recipe Book: ₹199
+        // Home Remedies eBook add-on: ₹99
+        // Both together: ₹298
+        const BASE_PRICE = 199;
+        const ADDON_PRICE = 99;
+        const CURRENCY = 'INR';
+
+        const addonCheckbox = document.getElementById('addon');
+        const orderForm = document.getElementById('orderForm');
+        const statusBox = document.getElementById('formStatus');
+        const payButton = document.getElementById('payButton');
+
+        const money = amount => new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: CURRENCY,
+            maximumFractionDigits: 0
+        }).format(amount);
+
+        function getSelectedAmount() {
+            return BASE_PRICE + (addonCheckbox.checked ? ADDON_PRICE : 0);
+        }
+
+        function updateTotal() {
+            const amount = getSelectedAmount();
+            document.getElementById('subtotal').textContent = money(amount);
+            document.getElementById('total').textContent = money(amount);
+        }
+
+        addonCheckbox.addEventListener('change', updateTotal);
+        updateTotal();
+
         document.getElementById('year').textContent = new Date().getFullYear();
-        document.getElementById('orderForm').addEventListener('submit', function (event) { event.preventDefault(); if (!this.reportValidity()) return; const status = document.getElementById('formStatus'); status.textContent = 'Demo only: your form is valid. Connect a payment gateway and email delivery service to accept real orders.'; status.classList.add('show') });
+
+        function showStatus(message) {
+            statusBox.textContent = message;
+            statusBox.classList.add('show');
+        }
+
+        orderForm.addEventListener('submit', async function (event) {
+            event.preventDefault();
+
+            if (!orderForm.reportValidity()) return;
+
+            if (typeof Razorpay === 'undefined') {
+                showStatus('Razorpay Checkout could not load. Please refresh the page and try again.');
+                return;
+            }
+
+            const email = document.getElementById('email').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+            const includeAddon = addonCheckbox.checked;
+
+            payButton.disabled = true;
+            payButton.textContent = 'Preparing payment...';
+            showStatus('Creating your secure payment order...');
+
+            try {
+                // The Cloudflare Worker must calculate the amount from the selected
+                // product/add-on. Never trust a price sent by the browser.
+                const orderResponse = await fetch('/api/create-order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: email,
+                        phone: phone,
+                        addon: includeAddon
+                    })
+                });
+
+                const orderData = await orderResponse.json().catch(() => ({}));
+
+                if (!orderResponse.ok || !orderData.order_id ||
+                    !orderData.key_id || !orderData.amount || !orderData.currency) {
+                    throw new Error(orderData.error || 'Could not create your payment order.');
+                }
+
+                const options = {
+                    key: orderData.key_id,
+                    amount: orderData.amount,
+                    currency: orderData.currency,
+                    name: 'Recipe Book',
+                    description: includeAddon
+                        ? 'Recipe Book + Home Remedies eBook'
+                        : 'Recipe Book',
+                    order_id: orderData.order_id,
+                    prefill: {
+                        email: email,
+                        contact: phone
+                    },
+                    theme: { color: '#9b42f5' },
+
+                    handler: async function (paymentResponse) {
+                        showStatus('Payment submitted. Verifying your payment...');
+
+                        try {
+                            const verifyResponse = await fetch('/api/verify-payment', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    razorpay_order_id: paymentResponse.razorpay_order_id,
+                                    razorpay_payment_id: paymentResponse.razorpay_payment_id,
+                                    razorpay_signature: paymentResponse.razorpay_signature,
+                                    email: email,
+                                    phone: phone
+                                })
+                            });
+
+                            const verifyData = await verifyResponse.json().catch(() => ({}));
+
+                            if (!verifyResponse.ok || verifyData.verified !== true) {
+                                throw new Error(verifyData.error || 'Payment verification is not complete.');
+                            }
+
+                            showStatus(verifyData.message ||
+                                'Payment verified successfully. Thank you for your purchase!');
+                        } catch (verificationError) {
+                            showStatus(
+                                'We received the checkout response, but server verification is pending. ' +
+                                'Please do not make another payment. Contact support if this message remains.'
+                            );
+                        }
+                    },
+
+                    modal: {
+                        ondismiss: function () {
+                            showStatus('Payment window closed. You can try again whenever you are ready.');
+                        }
+                    }
+                };
+
+                const razorpayCheckout = new Razorpay(options);
+
+                razorpayCheckout.on('payment.failed', function (response) {
+                    const reason = response && response.error && response.error.description;
+                    showStatus(reason || 'Payment failed. Please try again.');
+                });
+
+                razorpayCheckout.open();
+
+            } catch (error) {
+                showStatus(error.message || 'Something went wrong. Please try again.');
+            } finally {
+                payButton.disabled = false;
+                payButton.textContent = 'Get this eBook →';
+            }
+        });
     </script>
 </body>
 
 </html>
-
-<!--refresh  -->
